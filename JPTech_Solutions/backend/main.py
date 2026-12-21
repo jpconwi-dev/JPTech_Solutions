@@ -83,7 +83,7 @@ def overview():
     now=datetime.now(timezone.utc); start=now.replace(hour=0,minute=0,second=0,microsecond=0)
     week=start-timedelta(days=start.weekday()); month=start.replace(day=1)
     sales=query("SELECT COALESCE(SUM(amount) FILTER(WHERE created_at::timestamptz >= %s),0) today, COALESCE(SUM(amount) FILTER(WHERE created_at::timestamptz >= %s),0) week, COALESCE(SUM(amount) FILTER(WHERE created_at::timestamptz >= %s),0) month_total, COALESCE(SUM(amount),0) all_time FROM vendo_transactions WHERE vendo_id=%s",(start,week,month,VENDO_ID))[0]
-    chart=query("SELECT d::date day, COALESCE(SUM(t.amount),0) sales FROM generate_series((CURRENT_DATE-13)::timestamp,CURRENT_DATE::timestamp,'1 day') d LEFT JOIN vendo_transactions t ON t.vendo_id=%s AND t.created_at::timestamptz >= d AND t.created_at::timestamptz < d+interval '1 day' GROUP BY d ORDER BY d",(VENDO_ID,))
+    chart=query('SELECT d::date AS "day", COALESCE(SUM(t.amount),0) AS sales FROM generate_series((CURRENT_DATE-13)::timestamp,CURRENT_DATE::timestamp,\'1 day\') d LEFT JOIN vendo_transactions t ON t.vendo_id=%s AND t.created_at::timestamptz >= d AND t.created_at::timestamptz < d+interval \'1 day\' GROUP BY d ORDER BY d',(VENDO_ID,))
     counts=query("SELECT COUNT(*) FILTER(WHERE lower(status)='active' AND time_balance>0) active, COUNT(*) FILTER(WHERE lower(status)='paused') paused, COUNT(*) total FROM vendo_users WHERE vendo_id=%s",(VENDO_ID,))[0]
     tel=query("SELECT * FROM vendo_telemetry WHERE vendo_id=%s",(VENDO_ID,)); t=tel[0] if tel else {}
     fresh=t.get("last_heartbeat") and t["last_heartbeat"] >= now-timedelta(minutes=10)
