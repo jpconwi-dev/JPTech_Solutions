@@ -25,6 +25,15 @@ origins = {x.strip().rstrip("/") for x in os.getenv("FRONTEND_URL", "").split(",
 origins.add("http://localhost:5173")
 app.add_middleware(CORSMiddleware, allow_origins=sorted(origins), allow_origin_regex=r"https://.*\.vercel\.app", allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
+@app.middleware("http")
+async def prevent_api_caching(request, call_next):
+    response=await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"]="no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"]="no-cache"
+        response.headers["Expires"]="0"
+    return response
+
 def db():
     if not DATABASE_URL: raise HTTPException(503, "DATABASE_URL is not configured")
     return psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=10)
@@ -101,10 +110,10 @@ def overview():
     sales=query("SELECT COALESCE(SUM(amount) FILTER(WHERE NULLIF(created_at::text,'')::timestamptz >= %s),0) AS today, COALESCE(SUM(amount) FILTER(WHERE NULLIF(created_at::text,'')::timestamptz >= %s),0) AS week, COALESCE(SUM(amount) FILTER(WHERE NULLIF(created_at::text,'')::timestamptz >= %s),0) AS month_total, COALESCE(SUM(amount),0) AS all_time FROM vendo_transactions WHERE vendo_id=%s",(start,week,month,VENDO_ID))[0]
     chart=query('SELECT d::date AS "day", COALESCE(SUM(t.amount),0) AS sales FROM generate_series((CURRENT_DATE-13)::timestamp,CURRENT_DATE::timestamp,\'1 day\') d LEFT JOIN vendo_transactions t ON t.vendo_id=%s AND NULLIF(t.created_at::text,\'\')::timestamptz >= d AND NULLIF(t.created_at::text,\'\')::timestamptz < d+interval \'1 day\' GROUP BY d ORDER BY d',(VENDO_ID,))
     counts=query("SELECT COUNT(*) FILTER(WHERE lower(status)='active' AND time_balance>0) active, COUNT(*) FILTER(WHERE lower(status)='paused') paused, COUNT(*) total FROM vendo_users WHERE vendo_id=%s",(VENDO_ID,))[0]
-    tel=query("SELECT * FROM vendo_telemetry WHERE vendo_id=%s",(VENDO_ID,)); t=tel[0] if tel else {}
-    heartbeat=parse_datetime(t.get("last_heartbeat")); fresh=heartbeat and heartbeat >= now-timedelta(minutes=10)
+    tel=query("SELECT *, (NULLIF(last_heartbeat::text,'') IS NOT NULL AND EXTRACT(EPOCH FROM (NOW() - NULLIF(last_heartbeat::text,'')::timestamptz)) < 180) AS is_online FROM vendo_telemetry WHERE vendo_id=%s",(VENDO_ID,)); t=tel[0] if tel else {}
+    heartbeat=parse_datetime(t.get("last_heartbeat")); fresh=bool(t.get("is_online"))
     db_size=scalar("SELECT ROUND((pg_database_size(current_database()) / 1048576.0)::numeric, 2)") or 0
-    return {"sales":{"today":sales["today"],"week":sales["week"],"month":sales["month_total"],"all_time":sales["all_time"],"daily":chart},"users":counts,"connection":{"ping_ms":t.get("ping_ms") or 0,"wan_online":bool(t.get("wan_online")) and bool(fresh),"quality":("Waiting for first telemetry sync" if not t else "Offline" if not fresh or not t.get("wan_online") else "Excellent" if (t.get("ping_ms") or 999)<=50 else "Good" if t["ping_ms"]<=120 else "Lag"),"last_heartbeat":heartbeat},"storage":{"neon_db_size_mb":float(db_size),"neon_percent":round(float(db_size)/512*100,1),"sd_used_gb":t.get("sd_used_gb") or 0,"sd_total_gb":t.get("sd_total_gb") or 0,"sd_used_percent":t.get("sd_used_percent") or 0,"sd_health_status":t.get("sd_health_status") or "Waiting for first telemetry sync","cpu_temp_c":t.get("cpu_temp_c") or 0,"ram_used_percent":t.get("ram_used_percent") or 0,"uptime_seconds":t.get("uptime_seconds") or 0}}
+    return {"sales":{"today":sales["today"],"week":sales["week"],"month":sales["month_total"],"all_time":sales["all_time"],"daily":chart},"users":counts,"connection":{"ping_ms":t.get("ping_ms") or 0,"is_online":fresh,"wan_online":bool(t.get("wan_online")) and fresh,"quality":("Waiting for first telemetry sync" if not t else "Offline" if not fresh or not t.get("wan_online") else "Excellent" if (t.get("ping_ms") or 999)<=50 else "Good" if t["ping_ms"]<=120 else "Lag"),"last_heartbeat":heartbeat.isoformat() if heartbeat else None},"storage":{"neon_db_size_mb":float(db_size),"neon_percent":round(float(db_size)/512*100,1),"sd_used_gb":t.get("sd_used_gb") or 0,"sd_total_gb":t.get("sd_total_gb") or 0,"sd_used_percent":t.get("sd_used_percent") or 0,"sd_health_status":t.get("sd_health_status") or "Waiting for first telemetry sync","cpu_temp_c":t.get("cpu_temp_c") or 0,"ram_used_percent":t.get("ram_used_percent") or 0,"uptime_seconds":t.get("uptime_seconds") or 0}}
 
 @app.get("/api/users", dependencies=[Depends(auth)])
 def users(search: str = "", status: str = Query("all", pattern="^(all|active|paused|expired)$")):

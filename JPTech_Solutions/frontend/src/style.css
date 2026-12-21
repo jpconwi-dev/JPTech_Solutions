@@ -40,3 +40,4 @@ aside{position:fixed;inset:0 auto 0 0;width:248px;background:linear-gradient(180
 .danger-action{background:#dc2626;box-shadow:0 3px 8px #dc262622}.danger-action:hover{background:#b91c1c}
 .brand{position:relative}.sidebar-logo{display:block;width:100%;height:auto;background:#fff;border-radius:9px}.login-logo{display:block;width:100%;height:auto;max-height:92px;object-fit:contain;margin-bottom:20px}.brand .mobile{position:absolute;top:0;right:0;color:#253047;background:#fff}
 .api-error{background:#991b1b;border:1px solid #fecaca}
+@keyframes spin{to{transform:rotate(360deg)}}.spin{animation:spin .8s linear infinite}
