@@ -82,8 +82,8 @@ def login(data: Login):
 def overview():
     now=datetime.now(timezone.utc); start=now.replace(hour=0,minute=0,second=0,microsecond=0)
     week=start-timedelta(days=start.weekday()); month=start.replace(day=1)
-    sales=query("SELECT COALESCE(SUM(amount) FILTER(WHERE created_at >= %s),0) today, COALESCE(SUM(amount) FILTER(WHERE created_at >= %s),0) week, COALESCE(SUM(amount) FILTER(WHERE created_at >= %s),0) month_total, COALESCE(SUM(amount),0) all_time FROM vendo_transactions WHERE vendo_id=%s",(start,week,month,VENDO_ID))[0]
-    chart=query("SELECT d::date day, COALESCE(SUM(t.amount),0) sales FROM generate_series((CURRENT_DATE-13)::timestamp,CURRENT_DATE::timestamp,'1 day') d LEFT JOIN vendo_transactions t ON t.vendo_id=%s AND t.created_at >= d AND t.created_at < d+interval '1 day' GROUP BY d ORDER BY d",(VENDO_ID,))
+    sales=query("SELECT COALESCE(SUM(amount) FILTER(WHERE created_at::timestamptz >= %s),0) today, COALESCE(SUM(amount) FILTER(WHERE created_at::timestamptz >= %s),0) week, COALESCE(SUM(amount) FILTER(WHERE created_at::timestamptz >= %s),0) month_total, COALESCE(SUM(amount),0) all_time FROM vendo_transactions WHERE vendo_id=%s",(start,week,month,VENDO_ID))[0]
+    chart=query("SELECT d::date day, COALESCE(SUM(t.amount),0) sales FROM generate_series((CURRENT_DATE-13)::timestamp,CURRENT_DATE::timestamp,'1 day') d LEFT JOIN vendo_transactions t ON t.vendo_id=%s AND t.created_at::timestamptz >= d AND t.created_at::timestamptz < d+interval '1 day' GROUP BY d ORDER BY d",(VENDO_ID,))
     counts=query("SELECT COUNT(*) FILTER(WHERE lower(status)='active' AND time_balance>0) active, COUNT(*) FILTER(WHERE lower(status)='paused') paused, COUNT(*) total FROM vendo_users WHERE vendo_id=%s",(VENDO_ID,))[0]
     tel=query("SELECT * FROM vendo_telemetry WHERE vendo_id=%s",(VENDO_ID,)); t=tel[0] if tel else {}
     fresh=t.get("last_heartbeat") and t["last_heartbeat"] >= now-timedelta(minutes=10)
@@ -141,10 +141,10 @@ def delete_voucher(code: str):
 @app.get("/api/transactions", dependencies=[Depends(auth)])
 def transactions(limit:int=Query(50,ge=1,le=500), offset:int=Query(0,ge=0), start:date|None=None, end:date|None=None):
     clauses=["vendo_id=%s"]; args: list[Any]=[VENDO_ID]
-    if start: clauses.append("created_at >= %s"); args.append(start)
-    if end: clauses.append("created_at < %s"); args.append(end+timedelta(days=1))
+    if start: clauses.append("created_at::timestamptz >= %s"); args.append(start)
+    if end: clauses.append("created_at::timestamptz < %s"); args.append(end+timedelta(days=1))
     where=" AND ".join(clauses)
-    rows=query(f"SELECT local_id,user_id,amount,minutes,created_at FROM vendo_transactions WHERE {where} ORDER BY created_at DESC LIMIT %s OFFSET %s",tuple(args+[limit,offset]))
+    rows=query(f"SELECT local_id,user_id,amount,minutes,created_at FROM vendo_transactions WHERE {where} ORDER BY created_at::timestamptz DESC LIMIT %s OFFSET %s",tuple(args+[limit,offset]))
     total=scalar(f"SELECT COUNT(*) FROM vendo_transactions WHERE {where}",tuple(args))
     return {"items":rows,"total":total,"limit":limit,"offset":offset}
 
