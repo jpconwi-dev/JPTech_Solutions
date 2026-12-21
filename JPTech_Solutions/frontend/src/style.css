@@ -37,3 +37,6 @@ aside{position:fixed;inset:0 auto 0 0;width:248px;background:linear-gradient(180
   .login{padding:16px}.loginbox{padding:24px 20px;border-radius:16px}.loginbox h1{font-size:22px}.notice{top:calc(10px + env(safe-area-inset-top));right:10px;font-size:10px;padding:10px 12px}
 }
 @media(max-width:380px){.content{padding-left:10px;padding-right:10px}.cards{gap:6px}.kpi{padding:9px}.kpitop{font-size:8px}.kpi strong{font-size:16px}.health,.chart{padding:11px}.panelhead h2{font-size:12px}.chartbox{height:170px}}
+.danger-action{background:#dc2626;box-shadow:0 3px 8px #dc262622}.danger-action:hover{background:#b91c1c}
+.brand{position:relative}.sidebar-logo{display:block;width:100%;height:auto;background:#fff;border-radius:9px}.login-logo{display:block;width:100%;height:auto;max-height:92px;object-fit:contain;margin-bottom:20px}.brand .mobile{position:absolute;top:0;right:0;color:#253047;background:#fff}
+.api-error{background:#991b1b;border:1px solid #fecaca}
